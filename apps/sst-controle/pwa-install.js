@@ -2,7 +2,7 @@
   'use strict';
 
   const APP_PATH = '/apps/sst-controle/';
-  const MANIFEST_URL = `${APP_PATH}manifest.webmanifest?v=3`;
+  const MANIFEST_URL = `${APP_PATH}manifest.webmanifest?v=4`;
   let deferredPrompt = null;
   const ua = String(navigator.userAgent || '').toLowerCase();
 
@@ -24,7 +24,7 @@
     if (!document.querySelector('link[rel="apple-touch-icon"]')) {
       const icon = document.createElement('link');
       icon.rel = 'apple-touch-icon';
-      icon.href = `${APP_PATH}icon-192.png?v=3`;
+      icon.href = `${APP_PATH}nexus-sst-premium-v4-180.png`;
       document.head.appendChild(icon);
     }
     const meta = (name, content) => {
