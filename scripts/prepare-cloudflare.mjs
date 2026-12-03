@@ -7,6 +7,7 @@ const distRoot = join(projectRoot, 'dist');
 const publicDirectories = [
   '.well-known',
   'apps/site-captacao',
+  'apps/site-institucional',
   'apps/sst-controle',
   'apps/nexus-admin',
   'apps/portal-cliente',
