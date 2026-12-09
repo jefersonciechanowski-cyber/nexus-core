@@ -19,7 +19,7 @@ const enforceReadonly = (decision) => Object.freeze({
  * required. This does NOT claim money, create access or approve live rollout.
  */
 export async function previewProductionCrmAsaasPayment({
-  eventRow, sale, productCode, fetchResource,
+  eventRow, sale, productCode, fetchResource, allowCard = false,
 } = {}) {
   if (productCode !== 'crm' || sale?.provider !== 'asaas'
     || sale?.environment !== 'production'
@@ -30,7 +30,7 @@ export async function previewProductionCrmAsaasPayment({
     return review('not_production_monthly_crm_sale');
   }
   const checked = await verifyCrmAsaasPayment({
-    eventRow, sale, fetchResource, environment: 'production',
+    eventRow, sale, fetchResource, environment: 'production', allowCard,
   });
   if (checked.decision !== 'verified_for_review') return enforceReadonly(checked);
 
