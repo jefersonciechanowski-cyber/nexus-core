@@ -1,0 +1,43 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { previewProductionCrmAsaasPayment } from '../supabase/functions/_shared/crm-asaas-production-review.mjs';
+import { buildCrmAsaasAnnualCardLink } from '../supabase/functions/_shared/crm-asaas-standard-annual-card-contract.mjs';
+const sale={id:'a187d10a-86c2-4304-b571-ef3a7d0f32d1',provider:'asaas',environment:'production',sale_status:'checkout_created',billing_mode:'recurring',billing_cycle_months:1,asaas_checkout_id:'plink_prod123',checkout_amount_cents:7900,registration_number:'12345678909'};
+const eventRow={provider:'asaas',event_type:'PAYMENT_RECEIVED',provider_event_id:'asaas:evt_example',payload:{event:'PAYMENT_RECEIVED',resource:{id:'pay_prod123'}}};
+const records={
+ '/payments/pay_prod123':{id:'pay_prod123',paymentLink:sale.asaas_checkout_id,subscription:'sub_prod123',customer:'cus_prod123',billingType:'CREDIT_CARD',value:79,status:'RECEIVED'},
+ '/paymentLinks/plink_prod123':{id:sale.asaas_checkout_id,externalReference:'nexus-crm-monthly-'+sale.id,chargeType:'RECURRENT',subscriptionCycle:'MONTHLY',billingType:'CREDIT_CARD',value:79},
+ '/customers/cus_prod123':{id:'cus_prod123',cpfCnpj:sale.registration_number},
+ '/subscriptions/sub_prod123':{id:'sub_prod123',customer:'cus_prod123',cycle:'MONTHLY',billingType:'CREDIT_CARD',value:79,status:'ACTIVE'},
+};
+const check=(allowCard,overrides={})=>previewProductionCrmAsaasPayment({sale,eventRow,productCode:'crm',allowCard,fetchResource:async path=>({...records[path],...overrides[path]})});
+test('card reconciliation defaults to deny; explicit opt-in only proposes verified review',async()=>{
+ for(const opt of [undefined,false,'true']) assert.equal((await check(opt)).decision,'manual_review');
+ const result=await check(true);
+ assert.equal(result.decision,'verified_for_review');
+ assert.equal(result.canActivateCrm,false);
+ assert.equal(result.readOnly,true);
+});
+test('card mismatch, pending, refund and wrong owner never verify',async()=>{
+ for(const [path,patch] of [['/payments/pay_prod123',{status:'PENDING'}],['/payments/pay_prod123',{status:'REFUNDED'}],['/payments/pay_prod123',{value:1}],['/subscriptions/sub_prod123',{billingType:'PIX'}],['/customers/cus_prod123',{cpfCnpj:'11111111111'}]]){
+  const result=await check(true,{[path]:patch});
+  assert.equal(result.decision,'manual_review');
+  assert.equal(result.canActivateCrm,false);
+ }
+});
+const plan={code:'start',name:'Start',status:'active',public_visible:true,currency:'BRL',billing_interval_months:12,price_cents:94800};
+test('annual requires explicit opt-in and server-provided annual catalog price',()=>{
+ assert.throws(()=>buildCrmAsaasAnnualCardLink({plan,saleId:sale.id}));
+ const build=(extra={})=>buildCrmAsaasAnnualCardLink({plan,saleId:sale.id,allowCard:true,...extra});
+ const single=build(), installments=build({maxInstallments:10});
+ assert.equal(single.chargeType,'DETACHED');
+ assert.equal(installments.chargeType,'INSTALLMENT');
+ assert.equal(installments.maxInstallmentCount,10);
+ assert.equal(installments.value,948);
+ assert.equal(installments.subscriptionCycle,undefined);
+ assert.equal(installments.limit,1);
+ assert.match(installments.externalReference,/^nexus-crm-standard-annual-/);
+ assert.throws(()=>build({maxInstallments:11}));
+ assert.throws(()=>build({plan:{...plan,billing_interval_months:1}}));
+ assert.throws(()=>build({plan:{...plan,public_visible:false}}));
+});

@@ -1,6 +1,6 @@
 // Pure classification: never modifies accounts, settlements or subscriptions.
 // trustedLinkConfig must come from an authenticated Asaas API read, not from the webhook.
-export function classifyCrmAsaasSettlement(eventRow, sale, trustedLinkConfig, expectedEnvironment = 'sandbox') {
+export function classifyCrmAsaasSettlement(eventRow, sale, trustedLinkConfig, expectedEnvironment = 'sandbox', allowCard = false) {
   const skip = (reason) => Object.freeze({ decision: 'hold', reason });
   const review = (reason) => Object.freeze({ decision: 'manual_review', reason });
   if (!eventRow || eventRow.provider !== 'asaas'
@@ -20,7 +20,8 @@ export function classifyCrmAsaasSettlement(eventRow, sale, trustedLinkConfig, ex
   if (!trustedLinkConfig || trustedLinkConfig.id !== sale.asaas_checkout_id
     || trustedLinkConfig.chargeType !== 'RECURRENT'
     || trustedLinkConfig.subscriptionCycle !== 'MONTHLY'
-    || !['BOLETO','PIX'].includes(trustedLinkConfig.billingType)) {
+    || (!['BOLETO','PIX'].includes(trustedLinkConfig.billingType)
+      && !(trustedLinkConfig.billingType === 'CREDIT_CARD' && allowCard === true))) {
     return review('asaas_link_configuration_mismatch');
   }
   const isOriginPayment = payment.paymentLink && payment.paymentLink === sale.asaas_checkout_id;
