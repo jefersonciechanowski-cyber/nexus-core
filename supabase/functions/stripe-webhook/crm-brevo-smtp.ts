@@ -2,6 +2,7 @@
 // Port 2525 avoids blocked SMTP ports; enforce STARTTLS and the Brevo hostname.
 // This helper never creates customers, tokens, subscriptions, or invoices.
 import nodemailer from 'npm:nodemailer@10.3.1';
+import { CRM_BRAND_LOGO_BASE64, CRM_BRAND_LOGO_CID } from './crm-brand-logo.ts';
 
 const HOST = 'smtp-relay.brevo.com';
 const PORT = 2525;
@@ -11,6 +12,7 @@ type MailInput = {
   subject: string;
   htmlContent: string;
   textContent?: string;
+  includeBrandLogo?: boolean;
 };
 type MailResult = { sent: boolean; reason: string; messageId: string | null };
 type SMTPStatus = 'missing_configuration' | 'smtp_authenticated'
@@ -103,6 +105,7 @@ export async function sendCrmSmtpMail(mail: MailInput): Promise<MailResult> {
       to: { name: (mail.toName || '').slice(0, 140), address: mail.toEmail },
       subject: mail.subject.slice(0, 180),
       html: mail.htmlContent,
+      ...(mail.includeBrandLogo ? { attachments: [{ filename: 'nexus-core.png', content: CRM_BRAND_LOGO_BASE64, encoding: 'base64', contentType: 'image/png', cid: CRM_BRAND_LOGO_CID, contentDisposition: 'inline' as const }] } : {}),
       text: (mail.textContent || 'Seu acesso ao Nexus CRM foi criado. Abra esta mensagem em um cliente de e-mail compatível com HTML.').slice(0, 1000),
     });
     const accepted = Array.isArray(result.accepted) ? result.accepted : [];

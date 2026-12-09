@@ -1,4 +1,5 @@
 import { sendCrmSmtpMail } from './crm-brevo-smtp.ts';
+import { CRM_BRAND_LOGO_CID } from './crm-brand-logo.ts';
 const clean = (value: unknown, size = 500) => String(value ?? '').trim().slice(0, size);
 
 function bytesToHex(bytes: Uint8Array) {
@@ -431,6 +432,7 @@ export async function sendCrmAccessEmail(admin: any, sale: any, plan: any, first
 
   const html = `
     <div style="font-family:Arial,sans-serif;color:#182126;line-height:1.6;max-width:620px;margin:auto">
+      <div style="background:#0c3d38;border-radius:10px;padding:16px;text-align:center;color:#fff"><img src="cid:${CRM_BRAND_LOGO_CID}" alt="Nexus Core" width="76" height="76" style="display:block;object-fit:contain;margin:0 auto 8px"><strong style="letter-spacing:1px">NEXUS <span style="color:#c9a45c">CORE</span></strong></div>
       <h2 style="margin-bottom:8px">Seu acesso ao Nexus CRM está pronto</h2>
       <p>Olá, ${escapeHtml(sale.responsible_name)}.</p>
       <p>O pagamento da <strong>${escapeHtml(sale.company_name)}</strong> foi confirmado e o plano <strong>${escapeHtml(plan?.name || 'Nexus CRM')}</strong> já está ativo.</p>
@@ -446,6 +448,8 @@ export async function sendCrmAccessEmail(admin: any, sale: any, plan: any, first
     toName: clean(sale.responsible_name, 140),
     subject: 'Seu acesso ao Nexus CRM está pronto',
     htmlContent: html,
+    includeBrandLogo: true,
+    textContent: `Seu acesso ao Nexus CRM está pronto. Seu pagamento foi confirmado e sua conta está ativa. Defina sua senha: ${safeAccessUrl}`,
   });
   if (!sent.sent) {
     await auditCrmEmailFailure(admin, sale, sent.reason);
