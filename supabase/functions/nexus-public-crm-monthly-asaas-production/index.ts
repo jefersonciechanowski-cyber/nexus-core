@@ -188,7 +188,15 @@ Deno.serve(async (request: Request): Promise<Response> => {
 
   // Price, recurrence and payment method are signed and sourced from the
   // CENTRAL monthly plan, never from browser amount or query string.
-  const payload = { ...buildCrmAsaasRecurringLink({ plan, method, saleId: sale.id }), limit: 1 };
+  // Opt-in only after the public CRM return page has been deployed and the
+  // provider callback accepted in sandbox. Browser return never settles funds.
+  const checkoutReturnEnabled = Deno.env.get('NEXUS_CRM_ASAAS_PROD_RETURN_ENABLED') === 'true';
+  const payload = {
+    ...buildCrmAsaasRecurringLink({ plan, method, saleId: sale.id }), limit: 1,
+    ...(checkoutReturnEnabled ? {
+      callback: { successUrl: 'https://crm.nexuscore.app.br/site-captacao/retorno', autoRedirect: true },
+    } : {}),
+  };
   try {
     const upstream = await fetch('https://api.asaas.com/v3/paymentLinks', {
       method: 'POST',
