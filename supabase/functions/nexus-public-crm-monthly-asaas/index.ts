@@ -172,7 +172,15 @@ Deno.serve(async (request: Request): Promise<Response> => {
   // Sandbox-only provider call. All pricing and subscription terms come
   // from the validated Central plan. No annual upfront charge is possible.
   const publicPlan = { ...plan, public_visible: true }; // sandbox hidden-plan waiver only
-  const payload = buildCrmAsaasRecurringLink({ plan: publicPlan, method, saleId: sale.id });
+  // Sandbox-only callback proof, independent of the three existing gates.
+  // Never interpret browser navigation as settlement or access entitlement.
+  const payload = {
+    ...buildCrmAsaasRecurringLink({ plan: publicPlan, method, saleId: sale.id }),
+    limit: 1,
+    ...(Deno.env.get('NEXUS_CRM_ASAAS_SANDBOX_RETURN_ENABLED') === 'true' ? {
+      callback: { successUrl: 'https://crm.nexuscore.app.br/site-captacao/retorno', autoRedirect: true },
+    } : {}),
+  };
   try {
     const upstream = await fetch('https://api-sandbox.asaas.com/v3/paymentLinks', {
       method: 'POST',
