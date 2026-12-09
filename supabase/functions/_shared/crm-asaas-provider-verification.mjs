@@ -12,7 +12,7 @@ const numericCents = v => typeof v === 'number' && Number.isFinite(v) && v > 0
 /** @param {string} reason @param {'manual_review'|'retry'|'hold'} [status] */
 const reject = (reason, status = 'manual_review') => Object.freeze({ decision: status, reason });
 
-export async function verifyCrmAsaasPayment({ eventRow, sale, fetchResource, environment = 'sandbox' }) {
+export async function verifyCrmAsaasPayment({ eventRow, sale, fetchResource, environment = 'sandbox', allowCard = false }) {
   if (!eventRow || eventRow.provider !== 'asaas' || !eventRow.event_type?.startsWith('PAYMENT_')) {
     return reject('not_asaas_payment','hold');
   }
@@ -83,7 +83,7 @@ export async function verifyCrmAsaasPayment({ eventRow, sale, fetchResource, env
       },
     },
   };
-  const classification = classifyCrmAsaasSettlement(augmentedEvent, sale, link, environment);
+  const classification = classifyCrmAsaasSettlement(augmentedEvent, sale, link, environment, allowCard);
   if (classification.decision !== 'candidate_for_manual_verified_reconciliation') return classification;
   return Object.freeze({
     decision: 'verified_for_review',
