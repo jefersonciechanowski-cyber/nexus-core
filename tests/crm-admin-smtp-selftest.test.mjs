@@ -51,3 +51,18 @@ test('dedicated sender supports non-misleading plain text test mail',()=>{
  assert.match(transport,/mail\.textContent \|\|/);
  assert.match(fn,/textContent:'Teste de e-mail do Nexus CRM/);
 });
+
+test('Central offers the existing SMTP self-test in Payments without leaving the current page',()=>{
+ const html=readFileSync(new URL('../apps/nexus-admin/index.html',import.meta.url),'utf8');
+ const js=readFileSync(new URL('../apps/nexus-admin/central-crm-email-test.js',import.meta.url),'utf8');
+ assert.match(html,/id="view-payments" hidden>[\s\S]*?id="centralCrmEmailCheck"/);
+ assert.match(html,/id="centralCrmEmailSend" disabled/);
+ assert.match(html,/src="central-crm-email-test.js"/);
+ assert.match(js,/session.role !== 'nexus_admin'/);
+ assert.match(js,/data\?\.currentLevel !== 'aal2'/);
+ assert.match(js,/window.confirm\(/);
+ assert.match(js,/invoke\('nexus-admin-crm-email-health','check'\)/);
+ assert.match(js,/invoke\('nexus-admin-crm-email-send-test','send_self_test'\)/);
+ assert.match(js,/attempted = true/);
+ assert.doesNotMatch(js,/location\.|setInterval\(|setTimeout\(|innerHTML|service_role|\/payments|\/subscriptions/);
+});
