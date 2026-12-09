@@ -17,6 +17,7 @@ const enforceReadonly = (decision) => Object.freeze({
  * This can validate a real Asaas monthly payment without creating another.
  * An existing Central sale and four independent Asaas resource snapshots are
  * required. This does NOT claim money, create access or approve live rollout.
+ * @param {{eventRow?: any, sale?: any, productCode?: string, fetchResource?: (path: string) => Promise<any>, allowCard?: boolean}} [options]
  */
 export async function previewProductionCrmAsaasPayment({
   eventRow, sale, productCode, fetchResource, allowCard = false,
