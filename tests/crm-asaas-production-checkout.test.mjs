@@ -36,7 +36,7 @@ test('no anonymous double charge or fraudulent amount, courtesy, trial and cross
  assert.match(live,/planIsMonthly\(plan, hiddenTest\)/);
  assert.match(live,/checkout_amount_cents: Number\(plan\.price_cents\)/);
  assert.match(live,/provider: 'asaas', environment: 'production'/);
- assert.match(live,/buildCrmAsaasRecurringLink\(\{ plan, method, saleId: sale\.id \}\), limit: 1/);
+ assert.match(live,/buildCrmAsaasRecurringLink\(\{ plan, method, saleId: sale\.id, requireAddress: !minimalAddress \}\), limit: 1/);
  assert.match(live,/checkout_created','paid','provisioned'/);
  assert.doesNotMatch(live,/\.eq\('provider','asaas'\)/);
  assert.match(live,/sale_status: 'checkout_created',\n      last_error: 'Resultado do link Asaas requer conciliação manual/);
