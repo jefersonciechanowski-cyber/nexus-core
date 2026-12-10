@@ -336,7 +336,7 @@ test('iPhone web app and push lifecycle remain restricted to Central support', (
   assert.equal(manifest.display,'standalone');
   assert.equal(manifest.scope,'/apps/nexus-admin/');
   assert.equal(manifest.start_url,'/apps/nexus-admin/#support');
-  assert.match(index,/rel="manifest" href="manifest.webmanifest"/);
+  assert.match(index,/rel="manifest" href="manifest\.webmanifest\?v=5"/);
   assert.match(index,/id="supportEnablePush"/);
   assert.match(index,/id="supportTestPush"/);
   assert.match(index,/id="supportDisablePush"/);
@@ -353,4 +353,22 @@ test('iPhone web app and push lifecycle remain restricted to Central support', (
   assert.doesNotMatch(sw,/addEventListener\('fetch'/);
   assert.doesNotMatch(receiver,/GP12o9r24|gp12o9r24CIR/);
   assert.match(support,/#supportEnablePush/);
+});
+
+
+test('Central premium icons use matching versioned PNGs on login and installed app', () => {
+  const manifest = JSON.parse(file('manifest.webmanifest'));
+  const login = file('login.html');
+  for (const html of [index, login]) {
+    assert.match(html, /rel="apple-touch-icon" sizes="180x180" href="\/apps\/nexus-admin\/nexus-central-premium-v5-180\.png"/);
+    assert.match(html, /rel="icon" type="image\/png" href="\/apps\/nexus-admin\/nexus-central-premium-v5-192\.png"/);
+  }
+  for (const size of [180, 192, 512]) {
+    const name = 'nexus-central-premium-v5-' + size + '.png';
+    const png = readFileSync(new URL('../apps/nexus-admin/' + name, import.meta.url));
+    assert.equal(png.subarray(0, 8).toString('hex'), '89504e470d0a1a0a');
+    assert.equal(png.readUInt32BE(16), size);
+    assert.equal(png.readUInt32BE(20), size);
+    if (size !== 180) assert.ok(manifest.icons.some(icon => icon.src === '/apps/nexus-admin/' + name && icon.sizes === size + 'x' + size));
+  }
 });
