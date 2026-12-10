@@ -4,7 +4,7 @@
 // No network access, no implicit activation, no overwrite of existing payments.
 const reject=reason=>Object.freeze({ok:false,reason});
 
-export async function recordVerifiedCrmAsaasPayment({admin,sale,access,payment,environment='sandbox'}) {
+export async function recordVerifiedCrmAsaasPayment({admin,sale,access,payment,environment='sandbox',allowCard=false}) {
   if(!admin || !sale || !access || !payment
     || !['sandbox','production'].includes(environment)
     || sale.provider!=='asaas' || sale.environment!==environment
@@ -15,7 +15,8 @@ export async function recordVerifiedCrmAsaasPayment({admin,sale,access,payment,e
     || access.billing_provider!=='asaas'
     || access.commercial_condition!=='standard'
     || access.subscription_status!=='active'
-    || !['PIX','BOLETO'].includes(payment.billingType)
+    || (!['PIX','BOLETO'].includes(payment.billingType)
+      && !(payment.billingType==='CREDIT_CARD' && environment==='production' && allowCard===true))
     || !['CONFIRMED','RECEIVED'].includes(payment.status)
     || typeof payment.paymentId!=='string' || !/^pay_[a-zA-Z0-9_-]{5,120}$/.test(payment.paymentId)
     || typeof payment.subscriptionId!=='string' || !/^sub_[a-zA-Z0-9_-]{5,120}$/.test(payment.subscriptionId)

@@ -69,3 +69,18 @@ test('live card links require ledger readiness AND separate new-checkout flag; e
   assert.doesNotMatch(source,/NEXUS_CRM_ASAAS_PROD_CARD_CHECKOUT_ENABLED/);
  }
 });
+
+import { reconcileProductionCrmAsaasSettlement } from '../supabase/functions/_shared/crm-asaas-production-settlement-pipeline.mjs';
+test('card settlement pipeline does not call finance RPCs without explicit production opt-in',async()=>{
+ const verified=await check(true);
+ let calls=[];
+ const run=(allowCard,environment='production')=>reconcileProductionCrmAsaasSettlement({verification:verified,eventId:eventRow.provider_event_id,environment,reservationEnabled:true,claimEnabled:true,allowCard,callRpc:async(name,args)=>{calls.push({name,args});return {data:name.startsWith('reserve_')?{decision:'reserved_for_review',sale_id:sale.id,payment_id:verified.paymentId}:{decision:'provision_ready',sale_id:sale.id}};}});
+ for(const opt of [undefined,false,'true'])assert.equal((await run(opt)).decision,'manual_review');
+ assert.equal((await run(true,'sandbox')).decision,'hold');
+ assert.equal(calls.length,0);
+ const result=await run(true);
+ assert.equal(result.decision,'ready_for_provisioning');
+ assert.equal(result.canActivateCrm,false);
+ assert.equal(calls.length,2);
+ assert.equal(calls[0].args.p_billing_type,'CREDIT_CARD');
+});
