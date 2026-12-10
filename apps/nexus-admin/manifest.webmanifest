@@ -11,13 +11,13 @@
   "theme_color": "#071d1c",
   "icons": [
     {
-      "src": "/apps/nexus-admin/icon-central-192.png",
+      "src": "/apps/nexus-admin/nexus-central-premium-v5-192.png",
       "sizes": "192x192",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "/apps/nexus-admin/icon-central-512.png",
+      "src": "/apps/nexus-admin/nexus-central-premium-v5-512.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any"
