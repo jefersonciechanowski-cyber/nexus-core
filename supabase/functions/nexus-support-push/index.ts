@@ -221,7 +221,7 @@ Deno.serve(async(req:Request) => {
       await deliver(sub,vapid,'test');
       console.info('support push test: accepted');
       return json({ok:true,accepted:true});
-    } catch(err) {
+    } catch(err: any) {
       const status=errorStatus(err);
       const name=err instanceof Error ? err.name : '';
       const safeName=['PushError','TypeError','DataError','OperationError','InvalidAccessError','NotSupportedError','NetworkError','AbortError','Error'].includes(name)?name:'unknown';
