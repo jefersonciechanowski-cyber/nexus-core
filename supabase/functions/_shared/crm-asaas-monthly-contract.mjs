@@ -4,7 +4,7 @@
 const allowedPlans = new Set(['start','pro','gestao']);
 const allowedMethods = new Set(['PIX','BOLETO']);
 
-export function buildCrmAsaasRecurringLink({ plan, method, saleId, allowCard = false }) {
+export function buildCrmAsaasRecurringLink({ plan, method, saleId, allowCard = false, requireAddress = true }) {
   if (!plan || !allowedPlans.has(plan.code) || plan.status !== 'active'
     || plan.billing_interval_months !== 1 || plan.currency !== 'BRL'
     || plan.public_visible !== true || !Number.isSafeInteger(plan.price_cents)
@@ -29,7 +29,7 @@ export function buildCrmAsaasRecurringLink({ plan, method, saleId, allowCard = f
     subscriptionCycle: 'MONTHLY',
     externalReference: `nexus-crm-monthly-${saleId}`,
     notificationEnabled: true,
-    isAddressRequired: true,
+    isAddressRequired: method === 'CREDIT_CARD' || requireAddress !== false,
     ...(method === 'BOLETO' ? { dueDateLimitDays: 7 } : {}),
   };
   return Object.freeze(body);

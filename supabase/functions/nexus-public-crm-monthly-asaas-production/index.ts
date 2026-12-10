@@ -95,7 +95,10 @@ Deno.serve(async (request: Request): Promise<Response> => {
 
   let decoded: unknown;
   try { decoded = JSON.parse(raw); } catch { return reply({ error: 'Pedido inválido.' }, 400); }
-  const check = normalizeCheckout(decoded);
+  const minimalAddress = decoded !== null && typeof decoded === 'object' && !Array.isArray(decoded)
+    && (decoded as Record<string, unknown>).checkoutProfile === 'minimal-v1'
+    && ['PIX', 'BOLETO'].includes(String((decoded as Record<string, unknown>).paymentMethod));
+  const check = normalizeCheckout(decoded, { allowMinimalAddress: minimalAddress });
   if (!check.payload || check.error) return reply({ error: check.error || 'Dados inválidos.' }, 400);
   const input = check.payload;
   // Public production checkout must never accept the reserved sandbox identity.
@@ -165,9 +168,9 @@ Deno.serve(async (request: Request): Promise<Response> => {
     product_id: product.id, plan_id: plan.id, sale_status: 'lead', lead_stage: 'new',
     source: 'site-captacao', company_name: input.companyName, responsible_name: input.responsibleName,
     email: input.email, phone: input.phone, registration_number: input.registrationNumber,
-    registration_type: input.registrationType, postal_code: input.postalCode, street: input.street,
-    street_number: input.streetNumber, address_complement: input.addressComplement || null,
-    district: input.district, city: input.city, state: input.state,
+    registration_type: input.registrationType, postal_code: input.postalCode || null, street: input.street || null,
+    street_number: input.streetNumber || null, address_complement: input.addressComplement || null,
+    district: input.district || null, city: input.city || null, state: input.state || null,
     provider: 'asaas', environment: 'production', billing_mode: 'recurring',
     billing_cycle_months: 1, checkout_amount_cents: Number(plan.price_cents),
     campaign_name: input.utmCampaign || null,
@@ -192,7 +195,7 @@ Deno.serve(async (request: Request): Promise<Response> => {
   // provider callback accepted in sandbox. Browser return never settles funds.
   const checkoutReturnEnabled = Deno.env.get('NEXUS_CRM_ASAAS_PROD_RETURN_ENABLED') === 'true';
   const payload = {
-    ...buildCrmAsaasRecurringLink({ plan, method, saleId: sale.id }), limit: 1,
+    ...buildCrmAsaasRecurringLink({ plan, method, saleId: sale.id, requireAddress: !minimalAddress }), limit: 1,
     ...(checkoutReturnEnabled ? {
       callback: { successUrl: 'https://crm.nexuscore.app.br/site-captacao/retorno', autoRedirect: true },
     } : {}),

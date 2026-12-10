@@ -44,7 +44,7 @@ export function validNationalDocument(value) {
     && Number(value[13]) === numericCheckDigit(value, [6,5,4,3,2,9,8,7,6,5,4,3,2]);
 }
 
-export function normalizeCheckout(input) {
+export function normalizeCheckout(input, { allowMinimalAddress = false } = {}) {
   if (!input || typeof input !== 'object' || Array.isArray(input)) return { error: 'Dados inválidos.' };
   const document = digits(input.registrationNumber);
   const email = clean(input.email, 180).toLowerCase();
@@ -77,12 +77,14 @@ export function normalizeCheckout(input) {
     utmTerm: clean(input.utmTerm, 100),
     referrer: clean(input.referrer, 300),
   };
+  const hasAddress = Boolean(payload.postalCode || payload.street || payload.streetNumber || payload.addressComplement || payload.district || payload.city || payload.state);
+  const requiresAddress = !allowMinimalAddress || hasAddress;
   const invalid = payload.companyName.length < 2 || payload.responsibleName.length < 2
     || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)
     || payload.phone.length < 10 || !validNationalDocument(document)
-    || payload.postalCode.length !== 8 || payload.street.length < 2
+    || (requiresAddress && (payload.postalCode.length !== 8 || payload.street.length < 2
     || payload.streetNumber.length < 1 || payload.district.length < 2
-    || payload.city.length < 2 || !/^[A-Z]{2}$/.test(payload.state)
+    || payload.city.length < 2 || !/^[A-Z]{2}$/.test(payload.state)))
     || !CRM_PUBLIC_PLANS.includes(planCode) || !acceptedTerms;
   if (invalid) return { error: 'Confira os dados e aceite os termos da contratação mensal.' };
   return { payload };
