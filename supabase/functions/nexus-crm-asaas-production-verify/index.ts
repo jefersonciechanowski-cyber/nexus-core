@@ -122,6 +122,7 @@ Deno.serve(async(req:Request)=>{
  const result=await previewProductionCrmAsaasPayment({
   eventRow:{...event,provider:'asaas'},
   sale,productCode:product.code,fetchResource,
+  allowCard:Deno.env.get('NEXUS_CRM_ASAAS_PROD_CARD_LEDGER_READY') === 'true',
  });
  return reply({
   decision:result.decision,

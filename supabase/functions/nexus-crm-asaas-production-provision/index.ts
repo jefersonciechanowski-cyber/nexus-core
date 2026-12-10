@@ -113,6 +113,7 @@ Deno.serve(async(req:Request):Promise<Response>=>{
   };
   const verified=await previewProductionCrmAsaasPayment({
     eventRow:{...event,provider:'asaas'},sale,productCode:product.code,fetchResource,
+    allowCard:Deno.env.get('NEXUS_CRM_ASAAS_PROD_CARD_LEDGER_READY') === 'true',
   });
   if(verified.decision!=='verified_for_review'
     || verified.paymentStatus!=='RECEIVED' && verified.paymentStatus!=='CONFIRMED'

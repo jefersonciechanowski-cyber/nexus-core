@@ -13,8 +13,9 @@ const date=value=>typeof value==='string'
 const cents=value=>typeof value==='number' && Number.isFinite(value)
   && value>0 && Math.round(value*100);
 
+/** @param {{eventRow?: any, sale?: any, access?: any, productCode?: string, fetchResource?: (path: string) => Promise<any>, upgradeReceipt?: any, allowCard?: boolean}} [options] */
 export async function previewProductionCrmAsaasRenewal({
- eventRow,sale,access,productCode,fetchResource,upgradeReceipt,
+ eventRow,sale,access,productCode,fetchResource,upgradeReceipt,allowCard=false,
 }={}) {
  if(!eventRow || eventRow.provider!=='asaas'
    || !['PAYMENT_RECEIVED','PAYMENT_CONFIRMED'].includes(eventRow.event_type)
@@ -74,7 +75,8 @@ export async function previewProductionCrmAsaasRenewal({
    ||(upgrade&&link.limit!==1)
    ||link.chargeType!=='RECURRENT' ||link.subscriptionCycle!=='MONTHLY'
    ||subscription?.cycle!=='MONTHLY' ||subscription?.status!=='ACTIVE'
-   ||!['PIX','BOLETO'].includes(payment.billingType)
+   ||(!['PIX','BOLETO'].includes(payment.billingType)
+      && !(payment.billingType==='CREDIT_CARD' && allowCard===true && !upgrade))
    ||payment.billingType!==subscription.billingType
    ||payment.billingType!==link.billingType) return held('recurrence_not_authorized');
 
