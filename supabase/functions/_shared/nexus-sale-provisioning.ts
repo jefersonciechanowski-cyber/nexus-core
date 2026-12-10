@@ -12,6 +12,7 @@ export async function provisionSaleForProvider(
   deps: {
     provider: 'stripe' | 'asaas',
     asaasEnvironment?: 'sandbox' | 'production',
+    allowAsaasCard?: boolean,
     clean: (value: unknown, size?: number) => string,
     slugify: (value: unknown) => string,
     addMonthsDate: (months: number) => string,
@@ -20,7 +21,7 @@ export async function provisionSaleForProvider(
   },
 ) {
   const { provider, clean, slugify, addMonthsDate, sendFirstAccessEmail, sendPilotConversionEmail,
-    asaasEnvironment='sandbox' } = deps;
+    asaasEnvironment='sandbox', allowAsaasCard=false } = deps;
   if (provider !== 'stripe' && provider !== 'asaas') return { access: null, error: 'Provedor inválido.' };
   if (provider !== 'stripe') {
     // Asaas can only use the new sandbox path, and must not change an existing
@@ -31,7 +32,8 @@ export async function provisionSaleForProvider(
       || saleInput?.billing_cycle_months !== 1 || saleInput?.sale_status !== 'paid'
       || !saleInput?.paid_at || !saleInput?.id || !context.subscriptionId
       || !context.paymentId || !context.customerId
-      || !['PIX','BOLETO'].includes(String(context.paymentBillingType))
+      || (!['PIX','BOLETO'].includes(String(context.paymentBillingType))
+        && !(context.paymentBillingType==='CREDIT_CARD' && asaasEnvironment==='production' && allowAsaasCard===true))
       || !['CONFIRMED','RECEIVED'].includes(String(context.paymentStatus))) {
       return { access: null, error: 'Venda Asaas não elegível para provisionamento.' };
     }
@@ -291,7 +293,7 @@ export async function provisionSaleForProvider(
     // If ledger insertion fails, leave a reviewable partial Central record;
     // never create a tenant or silently adopt an existing customer's access.
     const receipt = await recordVerifiedCrmAsaasPayment({
-      admin,sale,environment:asaasEnvironment,
+      admin,sale,environment:asaasEnvironment,allowCard:allowAsaasCard,
       access:{...access,...accessPayload},
       payment:{
         paymentId:context.paymentId,

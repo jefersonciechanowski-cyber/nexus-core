@@ -113,6 +113,7 @@ Deno.serve(async(req:Request):Promise<Response>=>{
   };
   const verified=await previewProductionCrmAsaasPayment({
     eventRow:{...event,provider:'asaas'},sale,productCode:product.code,fetchResource,
+    allowCard:Deno.env.get('NEXUS_CRM_ASAAS_PROD_CARD_LEDGER_READY') === 'true',
   });
   if(verified.decision!=='verified_for_review'
     || verified.paymentStatus!=='RECEIVED' && verified.paymentStatus!=='CONFIRMED'
@@ -124,6 +125,7 @@ Deno.serve(async(req:Request):Promise<Response>=>{
   const settled=await reconcileProductionCrmAsaasSettlement({
     verification:verified,eventId,environment:'production',
     reservationEnabled:true,claimEnabled:true,
+    allowCard:Deno.env.get('NEXUS_CRM_ASAAS_PROD_CARD_LEDGER_READY') === 'true',
     callRpc:async(name:string,args:Record<string,unknown>)=>{
       if(!['reserve_nexus_crm_asaas_production_verified_payment',
         'claim_nexus_crm_asaas_production_provisioning'].includes(name))throw Error('invalid_rpc');
@@ -160,7 +162,8 @@ Deno.serve(async(req:Request):Promise<Response>=>{
       paymentStatus:verified.paymentStatus,
       eventType:event.event_type,
     },{
-      provider:'asaas',asaasEnvironment:'production',clean,slugify,addMonthsDate,
+      provider:'asaas',asaasEnvironment:'production',
+      allowAsaasCard:Deno.env.get('NEXUS_CRM_ASAAS_PROD_CARD_LEDGER_READY') === 'true',clean,slugify,addMonthsDate,
       sendFirstAccessEmail:async()=>{throw Error('non_crm_product_forbidden');},
       sendPilotConversionEmail:async()=>{throw Error('pilot_conversion_forbidden');},
     });

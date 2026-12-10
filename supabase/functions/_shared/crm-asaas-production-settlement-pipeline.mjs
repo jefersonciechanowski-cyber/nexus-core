@@ -13,9 +13,9 @@ const safeUuid=value=>typeof value==='string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8]
 const safeProviderId=(value,prefix)=>typeof value==='string'
   && new RegExp('^'+prefix+'_[a-zA-Z0-9_-]{5,120}$').test(value);
 
-/** @param {{verification: any, eventId: string, environment: string, reservationEnabled: boolean, claimEnabled: boolean, callRpc:(name:string,args:Record<string,unknown>)=>Promise<{data?:any,error?:any}>}} options */
+/** @param {{verification: any, eventId: string, environment: string, reservationEnabled: boolean, claimEnabled: boolean, allowCard?: boolean, callRpc:(name:string,args:Record<string,unknown>)=>Promise<{data?:any,error?:any}>}} options */
 export async function reconcileProductionCrmAsaasSettlement(options) {
-  const {verification,eventId,environment,reservationEnabled,claimEnabled,callRpc}=options||{};
+  const {verification,eventId,environment,reservationEnabled,claimEnabled,allowCard=false,callRpc}=options||{};
   if(environment!=='production')return response('hold','production_only');
   // Return only fixed, non-sensitive reason codes from the provider verifier.
   // Rejected events can never reserve, claim or provision anything.
@@ -44,7 +44,8 @@ export async function reconcileProductionCrmAsaasSettlement(options) {
     || verification.eventId!==eventId
     || !Number.isSafeInteger(verification.amountCents)
     || verification.amountCents<=0
-    || !['PIX','BOLETO'].includes(verification.billingType)
+    || (!['PIX','BOLETO'].includes(verification.billingType)
+      && !(verification.billingType==='CREDIT_CARD' && allowCard===true))
     || typeof callRpc!=='function'){
     return response('manual_review','verification_not_authorized');
   }

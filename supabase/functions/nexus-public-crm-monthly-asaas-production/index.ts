@@ -105,7 +105,10 @@ Deno.serve(async (request: Request): Promise<Response> => {
   }
   const method = decoded && typeof decoded === 'object' && !Array.isArray(decoded)
     ? (decoded as Record<string, unknown>).paymentMethod : null;
-  if (method !== 'PIX' && method !== 'BOLETO') return reply({ error: 'Forma de pagamento inválida.' }, 400);
+  // Never issue a card link until the independent settlement path is approved.
+  const allowCard = Deno.env.get('NEXUS_CRM_ASAAS_PROD_CARD_LEDGER_READY') === 'true'
+    && Deno.env.get('NEXUS_CRM_ASAAS_PROD_CARD_CHECKOUT_ENABLED') === 'true';
+  if (method !== 'PIX' && method !== 'BOLETO' && !(method === 'CREDIT_CARD' && allowCard)) return reply({ error: 'Forma de pagamento inválida.' }, 400);
 
   const admin = createClient(supabaseUrl, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
   const requesterHash = await hashHex(serviceKey, 'crm-asaas-monthly:' + input.email + ':' + input.registrationNumber);
@@ -192,7 +195,7 @@ Deno.serve(async (request: Request): Promise<Response> => {
   // provider callback accepted in sandbox. Browser return never settles funds.
   const checkoutReturnEnabled = Deno.env.get('NEXUS_CRM_ASAAS_PROD_RETURN_ENABLED') === 'true';
   const payload = {
-    ...buildCrmAsaasRecurringLink({ plan, method, saleId: sale.id }), limit: 1,
+    ...buildCrmAsaasRecurringLink({ plan, method, saleId: sale.id, allowCard }), limit: 1,
     ...(checkoutReturnEnabled ? {
       callback: { successUrl: 'https://crm.nexuscore.app.br/site-captacao/retorno', autoRedirect: true },
     } : {}),

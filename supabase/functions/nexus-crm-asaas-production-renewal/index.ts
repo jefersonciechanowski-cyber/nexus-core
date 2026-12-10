@@ -100,6 +100,7 @@ Deno.serve(async(req:Request)=>{
  };
  const verified=await previewProductionCrmAsaasRenewal({
   eventRow:{...evt,provider:'asaas'},sale,access,productCode:product.code,fetchResource,upgradeReceipt,
+  allowCard:Deno.env.get('NEXUS_CRM_ASAAS_PROD_CARD_LEDGER_READY') === 'true',
  });
  if(verified.decision!=='verified_renewal_for_review' || !('accessId' in verified))
   return reply({decision:verified.decision,reason:('reason' in verified ? verified.reason : 'not_verified')},
