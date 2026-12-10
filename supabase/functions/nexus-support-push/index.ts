@@ -214,11 +214,24 @@ Deno.serve(async(req:Request) => {
     const {error:stampError}=await admin.from('nexus_support_push_subscriptions')
       .update({last_test_at:new Date().toISOString()}).eq('id',sub.id);
     if (stampError) return json({error:'Não foi possível iniciar o teste.'},503);
+    let stage='vapid';
     try {
       const vapid=await getVapid(admin);
+      stage='delivery';
       await deliver(sub,vapid,'test');
+      console.info('support push test: accepted');
       return json({ok:true,accepted:true});
     } catch(err) {
+      const status=errorStatus(err);
+      const name=err instanceof Error ? err.name : '';
+      const safeName=['PushError','TypeError','DataError','OperationError','InvalidAccessError','NotSupportedError','NetworkError','AbortError','Error'].includes(name)?name:'unknown';
+      const reasons=['BadJwtToken','BadAuthorizationHeader','VapidPkHashMismatch','BadWebPushRequest','BadRequest','BadEncryption','BadTopic','BadTtl','BadUrgency','Forbidden','Unregistered','ExpiredToken','PayloadTooLarge','TooManyRequests'];
+      let reason='unknown';
+      try {
+        const parsed=typeof err?.body==='string' && err.body.length<1024 ? JSON.parse(err.body):null;
+        if(reasons.includes(parsed?.reason)) reason=parsed.reason;
+      } catch {}
+      console.warn('support push test: failed',JSON.stringify({stage,status:status>=100&&status<=599?status:0,errorType:safeName,reason}));
       await dropExpired(admin,sub.id,err);
       return json({error:'O serviço de push recusou o teste. Reative as notificações.'},502);
     }
