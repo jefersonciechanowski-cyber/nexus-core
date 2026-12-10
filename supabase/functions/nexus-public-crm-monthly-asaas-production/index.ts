@@ -189,6 +189,22 @@ Deno.serve(async (request: Request): Promise<Response> => {
     return reply({ error: 'Não foi possível iniciar a contratação.' }, 503);
   }
 
+  // Advertising measurement must never interrupt a customer's payment.
+  // The consent envelope was authenticated by the existing signed bridge.
+  const meta = decoded as Record<string, unknown>;
+  if (meta.metaPurchaseConsent === 'meta_purchase_v1' &&
+      typeof meta.metaClientUserAgent === 'string' &&
+      meta.metaClientUserAgent.trim().length > 0 && meta.metaClientUserAgent.length <= 512 &&
+      minimalAddress) {
+    try {
+      const { error: consentError } = await admin.from('nexus_crm_meta_purchase_outbox').insert({
+        sale_id: sale.id, scope: 'meta_purchase_v1', granted: true,
+        client_user_agent: meta.metaClientUserAgent.trim(),
+      });
+      if (consentError) console.warn('crm_meta_consent_record_unavailable');
+    } catch { console.warn('crm_meta_consent_record_unavailable'); }
+  }
+
   // Price, recurrence and payment method are signed and sourced from the
   // CENTRAL monthly plan, never from browser amount or query string.
   // Opt-in only after the public CRM return page has been deployed and the
