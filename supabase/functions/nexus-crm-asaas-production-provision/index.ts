@@ -2,6 +2,7 @@ import { createClient } from 'npm:@supabase/supabase-js@2.112.3';
 import { trustedAsaasToken } from '../_shared/crm-asaas-events.mjs';
 import { previewProductionCrmAsaasPayment } from '../_shared/crm-asaas-production-review.mjs';
 import { reconcileProductionCrmAsaasSettlement } from '../_shared/crm-asaas-production-settlement-pipeline.mjs';
+import { sendVerifiedPurchase } from '../_shared/crm-meta-purchase-sender.mjs';
 import { provisionSaleForProvider } from '../_shared/nexus-sale-provisioning.ts';
 
 // Internal, hard-OFF, PRODUCTION-only paid CRM activation worker.
@@ -176,6 +177,14 @@ Deno.serve(async(req:Request):Promise<Response>=>{
       // Must NOT retry new-user creation: CRM account may already be live.
       return reply({decision:'manual_review',
         reason:'provisioning_confirmation_incomplete',canActivateCrm:false},409);
+    }
+    // Payment and provisioning have completed. Advertising failures cannot
+    // reverse the result or cause a second financial action.
+    if (Deno.env.get('NEXUS_CRM_META_PURCHASE_ENABLED') === 'true') {
+      try {
+        await sendVerifiedPurchase({admin,saleId:verified.saleId,paymentId:verified.paymentId,
+          token:Deno.env.get('NEXUS_CRM_META_CAPI_TOKEN')||''});
+      } catch { console.warn('crm_meta_purchase_dispatch_unavailable'); }
     }
     return reply({decision:'provisioned',saleId:verified.saleId});
   }catch{
