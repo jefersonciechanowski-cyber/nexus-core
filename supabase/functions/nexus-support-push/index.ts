@@ -66,7 +66,47 @@ async function authorizeAdmin(jwt: string, url: string, anon: string) {
   const {data:allowed,error:allowError}=await userClient.rpc('is_nexus_admin_aal2');
   return !allowError && allowed === true ? user.id : null;
 }
+// @daaku/webpush 0.2.0 calls the ES2025 Uint8Array Base64 methods.
+// Older Edge Runtime versions may not implement them. Install only missing
+// methods in this isolated function runtime; WebCrypto is not modified.
+function ensureWebPushBase64() {
+  const ctor = Uint8Array as any;
+  const proto = Uint8Array.prototype as any;
+  const missingDecode = typeof ctor.fromBase64 !== 'function';
+  const missingEncode = typeof proto.toBase64 !== 'function';
+  if (missingDecode) {
+    Object.defineProperty(ctor,'fromBase64',{
+      configurable:true,writable:true,
+      value(input:string,options:{alphabet?:string}={}) {
+        if(typeof input!=='string') throw new TypeError('Invalid base64 input');
+        const alphabet=options.alphabet ?? 'base64';
+        if(alphabet!=='base64' && alphabet!=='base64url') throw new TypeError('Invalid base64 alphabet');
+        const pattern=alphabet==='base64url'?/^[A-Za-z0-9_-]*={0,2}$/:/^[A-Za-z0-9+/]*={0,2}$/;
+        if(!pattern.test(input)) throw new SyntaxError('Invalid base64 input');
+        const normalized=alphabet==='base64url'?input.replace(/-/g,'+').replace(/_/g,'/'):input;
+        return Uint8Array.from(atob(normalized),c=>c.charCodeAt(0));
+      },
+    });
+  }
+  if (missingEncode) {
+    Object.defineProperty(proto,'toBase64',{
+      configurable:true,writable:true,
+      value(this:Uint8Array,options:{alphabet?:string;omitPadding?:boolean}={}) {
+        if(!(this instanceof Uint8Array)) throw new TypeError('Invalid byte array');
+        const alphabet=options.alphabet ?? 'base64';
+        if(alphabet!=='base64' && alphabet!=='base64url') throw new TypeError('Invalid base64 alphabet');
+        let binary='';
+        for(let i=0;i<this.length;i++) binary+=String.fromCharCode(this[i]);
+        let encoded=btoa(binary);
+        if(alphabet==='base64url') encoded=encoded.replace(/\+/g,'-').replace(/\//g,'_');
+        return options.omitPadding?encoded.replace(/=+$/,''):encoded;
+      },
+    });
+  }
+  if(missingDecode || missingEncode) console.info('support push: base64 compatibility enabled',JSON.stringify({missingDecode,missingEncode}));
+}
 async function deliver(sub:any,vapid:any,kind:'test'|'ticket') {
+  ensureWebPushBase64();
   const subscription = {
     endpoint:sub.endpoint,
     expirationTime:null,
@@ -214,11 +254,24 @@ Deno.serve(async(req:Request) => {
     const {error:stampError}=await admin.from('nexus_support_push_subscriptions')
       .update({last_test_at:new Date().toISOString()}).eq('id',sub.id);
     if (stampError) return json({error:'Não foi possível iniciar o teste.'},503);
+    let stage='vapid';
     try {
       const vapid=await getVapid(admin);
+      stage='delivery';
       await deliver(sub,vapid,'test');
+      console.info('support push test: accepted');
       return json({ok:true,accepted:true});
-    } catch(err) {
+    } catch(err: any) {
+      const status=errorStatus(err);
+      const name=err instanceof Error ? err.name : '';
+      const safeName=['PushError','TypeError','DataError','OperationError','InvalidAccessError','NotSupportedError','NetworkError','AbortError','Error'].includes(name)?name:'unknown';
+      const reasons=['BadJwtToken','BadAuthorizationHeader','VapidPkHashMismatch','BadWebPushRequest','BadRequest','BadEncryption','BadTopic','BadTtl','BadUrgency','Forbidden','Unregistered','ExpiredToken','PayloadTooLarge','TooManyRequests'];
+      let reason='unknown';
+      try {
+        const parsed=typeof err?.body==='string' && err.body.length<1024 ? JSON.parse(err.body):null;
+        if(reasons.includes(parsed?.reason)) reason=parsed.reason;
+      } catch {}
+      console.warn('support push test: failed',JSON.stringify({stage,status:status>=100&&status<=599?status:0,errorType:safeName,reason}));
       await dropExpired(admin,sub.id,err);
       return json({error:'O serviço de push recusou o teste. Reative as notificações.'},502);
     }
