@@ -11,8 +11,8 @@
   const source = document.currentScript;
   const context = source?.dataset.context === "sst" ? "sst" : "nexus";
   const message = context === "sst"
-    ? "Olá! Conheci o SST Controle e gostaria de saber mais sobre os planos e a demonstração."
-    : "Olá! Conheci a Nexus Core e gostaria de informações sobre as soluções.";
+    ? "Olá! Vim através do site e gostaria de mais informações sobre o SST Controle."
+    : "Olá! Vim através do site institucional da Nexus Core e gostaria de conhecer as soluções.";
   const href = "https://wa.me/" + phone + "?text=" + encodeURIComponent(message);
 
   function mount() {
@@ -33,6 +33,7 @@
     const link = document.createElement("a");
     link.className = "nexus-whatsapp-contact";
     link.dataset.context = context;
+    link.dataset.nexusLabel = context === "sst" ? "whatsapp_sst_site" : "whatsapp_nexus_institucional";
     link.href = href;
     link.target = "_blank";
     link.rel = "noopener noreferrer";
