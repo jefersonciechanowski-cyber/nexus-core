@@ -4,7 +4,7 @@
   // Public commercial contact. Configured after the owner confirmed the official
   // WhatsApp Business number (Brazilian country code + DDD + number).
   // Never fall back to a private user's phone or to an unrelated CRM channel.
-  const officialSalesPhone = "5546999089058";
+  const officialSalesPhone = "5546999194902";
   const phone = officialSalesPhone.replace(/\D/g, "");
   if (!/^55\d{10,11}$/.test(phone)) return;
 
